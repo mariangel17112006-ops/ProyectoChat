@@ -1,10 +1,10 @@
 const mongoose = require("mongoose");
-const { Schema } = mongoose;  // ✅ extraemos Schema de mongoose
+const { Schema } = mongoose; 
 
 const ChatSchema = new Schema({
   nombreUsuario: String,
   mensaje: String,
-  created_at: {               // recomendable cambiar a created_at
+  created_at: {             
     type: Date,
     default: Date.now,
   },

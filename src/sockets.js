@@ -1,36 +1,41 @@
 const Chat = require('./Models/chat');
 
-// sockets.js
 module.exports = function(io) {
-    let users = {}; // Diccionario de sockets por nickname
+    let users = {}; 
 
     io.on('connection', async socket => {
         console.log("Nuevo usuario conectado");
 
-        let messages = await Chat.find({}). limit(5);
-        socket.emit('Cargando viejos mensajes', messages);
+        // Cargar mensajes viejos
+        try {
+            let messages = await Chat.find({}).limit(10).sort({created_at: -1});
+            socket.emit('Cargando viejos mensajes', messages.reverse());
+        } catch (err) {
+            console.log(err);
+        }
+
         // Registrar nuevo usuario
         socket.on('Nuevo usuario', (nickname, cb) => {
             if (!nickname) return cb(false);
 
             if (nickname in users) {
-                cb(false); // Nombre ya existe
+                cb(false); 
             } else {
                 cb(true);
                 socket.nickname = nickname;
-                users[nickname] = socket;
+                // CORRECCIÓN AQUÍ: Era socket, no sockets
+                users[socket.nickname] = socket; 
                 updateNicknames();
             }
         });
 
-        // Enviar mensajes (normales o privados)
+        // Enviar mensajes
         socket.on('Enviar mensaje', async (data, cb) => {
             const msg = data.trim();
-            if (!msg) return;
+            if (!msg || !socket.nickname) return; // Evita que explote si no hay nombre
 
-            // Mensaje privado: /w NombreMensaje
             if (msg.substr(0, 2).toLowerCase() === '/w') {
-                const content = msg.substr(2).trim(); // Quitamos "/w"
+                const content = msg.substr(2).trim();
                 const index = content.indexOf(' ');
 
                 if (index !== -1) {
@@ -38,45 +43,42 @@ module.exports = function(io) {
                     const privateMsg = content.substring(index + 1).trim();
 
                     if (name in users) {
-                        // Enviar al usuario destino
-                        users[name].emit('Whisper', {
-                            msg: privateMsg,
-                            nick: socket.nickname
-                        });
-                        // Enviar al remitente
-                        socket.emit('Whisper', {
-                            msg: privateMsg,
-                            nick: socket.nickname
-                        });
+                        // Enviamos con los nombres que espera tu frontend
+                        const whisperData = {
+                            mensaje: privateMsg,
+                            nombreUsuario: socket.nickname
+                        };
+                        users[name].emit('whisper', whisperData);
+                        socket.emit('whisper', whisperData);
                     } else {
                         if (cb) cb('Error: usuario no encontrado');
                     }
                 } else {
-                    if (cb) cb('Error: debes escribir un mensaje después del nombre');
+                    if (cb) cb('Error: escribe un mensaje');
                 }
 
             } else {
+                // Guardar en la base de datos
                 var newMsg = new Chat({
-                    msg,
-                    nick: socket.nickname
+                    mensaje: msg,
+                    nombreUsuario: socket.nickname
                 });
+                
                 await newMsg.save();
-                // Mensaje normal para todos
+
                 io.sockets.emit('Nuevo mensaje', {
-                    msg: msg,
-                    nick: socket.nickname
+                    mensaje: msg,
+                    nombreUsuario: socket.nickname
                 });
             }
         });
 
-        // Usuario desconectado
         socket.on('disconnect', () => {
             if (!socket.nickname) return;
             delete users[socket.nickname];
             updateNicknames();
         });
 
-        // Función para actualizar la lista de usuarios conectados
         function updateNicknames() {
             io.sockets.emit('usernames', Object.keys(users));
         }

@@ -15,8 +15,11 @@ $(function () {
   // Registrar usuario
   $nickForm.submit(e => {
     e.preventDefault();
+
+    //obtenemos el valor y quitamos espacios blancos a los lados
     const nombreUsuario = $nickname.val().trim();
 
+    //Validacion: si esta vacio, mostramos el error y no enviamos nada al socket 
     if (nombreUsuario === "") {
       $nickError.html(`
         <div class="alert alert-danger">
@@ -27,9 +30,9 @@ $(function () {
       return;
     }
 
-    socket.emit("Nuevo usuario", nombreUsuario, data => {
+    //si paso la validacion anterior, entonces si enviamos el servidor 
+    socket.emit("Nuevo usuario", $nickname.val(), data => {
       if (data) {
-        myNickname = nombreUsuario;
         $('#nickWrap').hide();
         $('#contentWrap').show();
       } else {
@@ -37,11 +40,12 @@ $(function () {
           <div class="alert alert-danger">
             El nombre de usuario ya existe.
           </div>
-        `);
-      }
+          `);
+          return;
+  }
       $nickname.val("");
     });
-  });
+  })
 
   // Enviar mensaje
   $messageForm.submit(e => {
@@ -59,13 +63,13 @@ $(function () {
 
   // Escuchar mensajes normales
   socket.on('Nuevo mensaje', data => {
-    $chat.append(`<b>${data.nick}</b>: ${data.msg}<br>`);
+    $chat.append(`<b>${data.nombreUsuario}</b>: ${data.mensaje}<br>`);
     $chat.scrollTop($chat[0].scrollHeight); // Auto-scroll
   });
 
   // Escuchar mensajes privados (whispers)
-  socket.on('Whisper', data => {
-    $chat.append(`<p class="text-success"><b>${data.nick} (privado):</b> ${data.msg}</p>`);
+  socket.on('whisper', data => {
+    $chat.append(`<p class="text-success"><b>${data.nombreUsuario} (privado):</b> ${data.mensaje}</p>`);
     $chat.scrollTop($chat[0].scrollHeight); // Auto-scroll
   });
 
@@ -77,4 +81,13 @@ $(function () {
     }
     $users.html(html);
   });
+
+  socket.on('Cargando viejos mensajes', msgs =>{
+    for (let i = 0; i < msgs.length; i++){
+      displayMsg(msgs[i]);
+    }
+});
+function displayMsg(data){
+  $chat.append(`<p class="whisper"><b>${data.nombreUsuario}:</b> ${data.mensaje}</p>`);
+}
 });

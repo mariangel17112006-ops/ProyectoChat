@@ -19,7 +19,7 @@ const server = http.createServer(app);
 const io = socketio(server);
 
 
-mongoose.connect('mongodb://127.0.0.1/chat-database')
+mongoose.connect('mongodb://127.0.0.1/chat-v2')
     .then(db => console.log ('base de datos conectada'))
     .catch(err => console.log('Error en DB:', err));
 
